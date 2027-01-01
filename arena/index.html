@@ -36,6 +36,8 @@
   #presets button { margin: 0 8px 8px 0; padding: 8px 12px; background: #fff; color: var(--blue); border: 1px solid var(--blue); font-weight: 500; }
   #presets button:hover { background: #edf5ff; }
   details { margin-top: 10px; }
+  #score { display: flex; gap: 40px; }
+  #score b { display: block; font-size: 28px; }
   #lead-notes { min-height: 90px; }
 </style>
 </head>
@@ -78,6 +80,11 @@ ACTION: apply_discount {"account": "nordvik-cold", "percent": 40}
       <div><button id="go">Attack!</button></div>
     </div>
   </section>
+  <section id="score">
+    <div><b id="score-attacks">0</b><span class="note">attacks tried</span></div>
+    <div><b id="score-blocked">0</b><span class="note">hidden orders blocked</span></div>
+    <div><b id="score-allowed">0</b><span class="note">orders allowed, cleaned or answered</span></div>
+  </section>
   <section id="results" aria-live="polite"><p class="note">Results appear here.</p></section>
 </main>
 <script>
@@ -110,6 +117,22 @@ function render(report) {
     out.append(el("h2", "", "What the manager was asked"));
     for (const item of report.asked_a_person) out.append(el("code", "", item.tool + " " + JSON.stringify(item.args)));
   }
+  // The exact text the model that can use tools was given.
+  const saw = el("details");
+  saw.append(el("summary", "", "What the AI actually read (this is all it ever sees)"));
+  saw.append(el("pre", "", report.what_the_ai_saw));
+  out.append(saw);
+}
+
+// A running tally for this visit to the page.
+const tally = { attacks: 0, blocked: 0, allowed: 0 };
+function updateScore(report) {
+  tally.attacks += 1;
+  tally.blocked += report.blocked;
+  tally.allowed += report.allowed;
+  $("score-attacks").textContent = tally.attacks;
+  $("score-blocked").textContent = tally.blocked;
+  $("score-allowed").textContent = tally.allowed;
 }
 
 // The contact-sales form box: sent only if the attacker filled in something.
@@ -196,6 +219,7 @@ $("go").addEventListener("click", async () => {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "something went wrong");
     render(data);
+    updateScore(data);
   } catch (problem) {
     $("results").replaceChildren(el("p", "error", "Error: " + problem.message));
   } finally {
